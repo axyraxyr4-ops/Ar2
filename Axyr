@@ -1,0 +1,102 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- PARAMETRES
+local AimEnabled = true
+local Smoothness = 2.00
+local FOV = 500
+local MaxDistance = 1000
+
+-- Cercle FOV
+local Circle = Drawing.new("Circle")
+Circle.Visible = true
+Circle.Radius = FOV
+Circle.Thickness = 2
+Circle.NumSides = 100
+Circle.Filled = false
+Circle.Transparency = 0.7
+Circle.Color = Color3.fromRGB(255,255,255)
+
+-- Vérifie si la tête est visible (pas à travers les murs)
+local function IsVisible(target)
+
+	local origin = Camera.CFrame.Position
+	local direction = (target.Position - origin)
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Blacklist
+	params.FilterDescendantsInstances = {LocalPlayer.Character}
+
+	local result = workspace:Raycast(origin, direction, params)
+
+	if result and result.Instance then
+		return result.Instance:IsDescendantOf(target.Parent)
+	end
+
+	return false
+
+end
+
+-- Cherche la meilleure cible
+local function GetClosestPlayer()
+
+	local closestTarget = nil
+	local shortestDistance = math.huge
+
+	for _,player in pairs(Players:GetPlayers()) do
+
+		if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+
+			local head = player.Character.Head
+			local distance = (head.Position - Camera.CFrame.Position).Magnitude
+
+			if distance <= MaxDistance then
+
+				local screenPos, visible = Camera:WorldToViewportPoint(head.Position)
+
+				if visible then
+
+					local dist = (Vector2.new(screenPos.X,screenPos.Y) - Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)).Magnitude
+
+					if dist < FOV and dist < shortestDistance then
+
+						if IsVisible(head) then
+							shortestDistance = dist
+							closestTarget = head
+						end
+
+					end
+
+				end
+
+			end
+
+		end
+
+	end
+
+	return closestTarget
+
+end
+
+RunService.RenderStepped:Connect(function()
+
+	Circle.Position = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+
+	if not AimEnabled then return end
+
+	local target = GetClosestPlayer()
+
+	if target then
+
+		local direction = (target.Position - Camera.CFrame.Position).Unit
+		local targetCFrame = CFrame.new(Camera.CFrame.Position, Camera.CFrame.Position + direction)
+
+		Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, Smoothness)
+
+	end
+
+end)
