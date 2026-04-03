@@ -1,102 +1,118 @@
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
 
-local LocalPlayer = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
+local ScreenGui = Instance.new("ScreenGui")
+local Frame = Instance.new("Frame")
+local Title = Instance.new("TextLabel")
 
--- PARAMETRES
-local AimEnabled = true
-local Smoothness = 2.00
-local FOV = 500
-local MaxDistance = 1000
+ScreenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
 
--- Cercle FOV
-local Circle = Drawing.new("Circle")
-Circle.Visible = true
-Circle.Radius = FOV
-Circle.Thickness = 2
-Circle.NumSides = 100
-Circle.Filled = false
-Circle.Transparency = 0.7
-Circle.Color = Color3.fromRGB(255,255,255)
+-- FRAME
+Frame.Parent = ScreenGui
+Frame.Size = UDim2.new(0, 320, 0, 260)
+Frame.Position = UDim2.new(0.5, -160, 0.5, -130)
+Frame.BackgroundColor3 = Color3.fromRGB(15,15,15)
+Frame.Active = true
 
--- Vérifie si la tête est visible (pas à travers les murs)
-local function IsVisible(target)
+Instance.new("UICorner", Frame)
 
-	local origin = Camera.CFrame.Position
-	local direction = (target.Position - origin)
+-- DRAG SYSTEM (smooth)
+local dragging, dragInput, dragStart, startPos
 
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Blacklist
-	params.FilterDescendantsInstances = {LocalPlayer.Character}
+Frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = Frame.Position
 
-	local result = workspace:Raycast(origin, direction, params)
-
-	if result and result.Instance then
-		return result.Instance:IsDescendantOf(target.Parent)
-	end
-
-	return false
-
-end
-
--- Cherche la meilleure cible
-local function GetClosestPlayer()
-
-	local closestTarget = nil
-	local shortestDistance = math.huge
-
-	for _,player in pairs(Players:GetPlayers()) do
-
-		if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
-
-			local head = player.Character.Head
-			local distance = (head.Position - Camera.CFrame.Position).Magnitude
-
-			if distance <= MaxDistance then
-
-				local screenPos, visible = Camera:WorldToViewportPoint(head.Position)
-
-				if visible then
-
-					local dist = (Vector2.new(screenPos.X,screenPos.Y) - Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)).Magnitude
-
-					if dist < FOV and dist < shortestDistance then
-
-						if IsVisible(head) then
-							shortestDistance = dist
-							closestTarget = head
-						end
-
-					end
-
-				end
-
-			end
-
-		end
-
-	end
-
-	return closestTarget
-
-end
-
-RunService.RenderStepped:Connect(function()
-
-	Circle.Position = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
-
-	if not AimEnabled then return end
-
-	local target = GetClosestPlayer()
-
-	if target then
-
-		local direction = (target.Position - Camera.CFrame.Position).Unit
-		local targetCFrame = CFrame.new(Camera.CFrame.Position, Camera.CFrame.Position + direction)
-
-		Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, Smoothness)
-
-	end
-
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
 end)
+
+Frame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        dragInput = input
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        Frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- TITLE
+Title.Parent = Frame
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Text = "BRAINROT TRADE 💀"
+Title.TextScaled = true
+Title.BackgroundTransparency = 1
+Title.TextColor3 = Color3.new(1,1,1)
+Title.Font = Enum.Font.GothamBlack
+
+-- CREATE BUTTON FUNCTION
+local function createButton(text, posY)
+    local btn = Instance.new("TextButton")
+    local corner = Instance.new("UICorner")
+    local gradient = Instance.new("UIGradient")
+
+    btn.Parent = Frame
+    btn.Size = UDim2.new(0.8, 0, 0, 40)
+    btn.Position = UDim2.new(0.1, 0, posY, 0)
+    btn.Text = text
+    btn.TextScaled = true
+    btn.Font = Enum.Font.GothamBold
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.BackgroundColor3 = Color3.fromRGB(35,35,35)
+
+    corner.Parent = btn
+
+    gradient.Parent = btn
+    gradient.Color = ColorSequence.new{
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255,0,150)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(0,170,255))
+    }
+
+    -- FAKE PROCESS SYSTEM
+    btn.MouseButton1Click:Connect(function()
+        btn.Text = "⏳ Processing..."
+        btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+
+        Frame:TweenSize(
+            UDim2.new(0, 340, 0, 280),
+            "Out",
+            "Elastic",
+            0.3,
+            true
+        )
+
+        task.wait(1)
+
+        btn.Text = "✅ Successful"
+        btn.BackgroundColor3 = Color3.fromRGB(0,170,100)
+
+        -- petit effet brainrot
+        btn.Rotation = math.random(-5,5)
+
+        task.wait(1)
+
+        btn.Text = text
+        btn.BackgroundColor3 = Color3.fromRGB(35,35,35)
+        btn.Rotation = 0
+    end)
+end
+
+-- BUTTONS (FAKE)
+createButton("❄️ Freeze Trade", 0.25)
+createButton("⚡ Force Accept", 0.45)
+createButton("💰 Put All", 0.65)
+createButton("🔥 Auto Accept", 0.85)
